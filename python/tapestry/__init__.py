@@ -9,6 +9,7 @@ from contextlib import aclosing
 from dataclasses import asdict, dataclass
 from types import TracebackType
 from typing import Any, Literal, TypedDict
+from weakref import ref
 
 from ._native import NativeSession, TapestryError
 
@@ -72,6 +73,19 @@ class Tool:
         return self.name, self.description, json.dumps(self.parameters, allow_nan=False), invoke
 
 
+def _weak_tool_callback(callback: Callable[[str], str]) -> Callable[[str], str]:
+    # The Rust worker must not keep an Agent alive through a tool callback.
+    callback_ref = ref(callback)
+
+    def invoke(arguments: str) -> str:
+        active_callback = callback_ref()
+        if active_callback is None:
+            raise TapestryError("agent session is closed")
+        return active_callback(arguments)
+
+    return invoke
+
+
 @dataclass(frozen=True, slots=True)
 class TurnResult:
     """The final assistant response and ordered events for a completed turn."""
@@ -102,6 +116,13 @@ class Agent:
         model = model.strip()
         if not model:
             raise ValueError("model must not be empty")
+        self._tool_callbacks = []
+        native_tools = []
+        for tool in tools:
+            name, description, schema, callback = tool._native_spec()
+            self._tool_callbacks.append(callback)
+            native_tools.append((name, description, schema, _weak_tool_callback(callback)))
+
         self._session = NativeSession(
             model,
             json.dumps(
@@ -115,7 +136,7 @@ class Agent:
                     ),
                 }
             ),
-            [tool._native_spec() for tool in tools],
+            native_tools,
             api_key=api_key,
             api_key_env=api_key_env,
             endpoint=endpoint,
@@ -161,6 +182,7 @@ class Agent:
     def close(self) -> None:
         """Close the session and stop its Rust worker."""
         self._session.close()
+        self._tool_callbacks.clear()
 
     def __enter__(self) -> Agent:
         return self

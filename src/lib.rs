@@ -16,7 +16,7 @@ use tapestry_protocol::{Command, Event, EventMsg, ThreadSettings, ToolCall, Tool
 use tokio::sync::{mpsc, watch, Mutex, OnceCell, OwnedMutexGuard};
 use tokio::task::AbortHandle;
 
-pyo3::create_exception!(_native, TapestryError, PyRuntimeError);
+pyo3::create_exception!(tapestry, TapestryError, PyRuntimeError);
 
 fn runtime_error(error: impl std::fmt::Display) -> PyErr {
     TapestryError::new_err(error.to_string())

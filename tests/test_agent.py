@@ -1,6 +1,9 @@
 import asyncio
+import gc
 import json
+import pickle
 import threading
+import weakref
 from contextlib import aclosing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -72,6 +75,48 @@ def test_python_tool_results_and_exceptions_reach_core():
                 assert output in result.content
 
     asyncio.run(asyncio.wait_for(exercise(), timeout=10))
+
+
+def test_bound_tool_callback_does_not_keep_agent_alive():
+    class Owner:
+        def __init__(self):
+            self.agent = Agent(
+                "mock-model",
+                tools=[Tool("echo", "Echo the input", INPUT_SCHEMA, self.echo)],
+            )
+
+        def echo(self, arguments):
+            return arguments["input"]
+
+    async def exercise():
+        owner = Owner()
+        result = await owner.agent.run("tool:echo")
+        [tool_result] = [
+            event["msg"]["result"]
+            for event in result.events
+            if event["msg"]["type"] == "tool_call_end"
+        ]
+        assert tool_result["status"] == "completed"
+        assert tool_result["output"] == "tool:echo"
+        return weakref.ref(owner), weakref.ref(owner.agent)
+
+    owner_ref, agent_ref = asyncio.run(asyncio.wait_for(exercise(), timeout=10))
+    gc.collect()
+    assert owner_ref() is None
+    assert agent_ref() is None
+
+
+def test_tapestry_error_can_be_pickled():
+    async def exercise():
+        with Agent("mock-model") as agent:
+            with pytest.raises(TapestryError, match="name must not be empty") as error:
+                await agent.run("bad name", name="")
+            return error.value
+
+    original = asyncio.run(asyncio.wait_for(exercise(), timeout=10))
+    restored = pickle.loads(pickle.dumps(original))
+    assert type(restored) is TapestryError
+    assert restored.args == original.args
 
 
 def test_turn_validation_does_not_close_session():

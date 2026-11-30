@@ -8,6 +8,7 @@ It supports CPython 3.10 and later.
 
 Install a wheel matching your platform with pip or uv. The wheel includes
 the native extension and needs no Rust toolchain at runtime.
+The Linux x86-64 wheel produced by CI targets `manylinux_2_28` (glibc 2.28 or newer).
 
 ```sh
 pip install path/to/tapestry_py-0.1.0-cp310-abi3-PLATFORM.whl
