@@ -1,0 +1,80 @@
+name: Python SDK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: cargo fmt --check
+      - run: uv sync --locked
+      - run: uv run --locked pytest
+      - if: runner.os != 'Linux'
+        run: uv build --wheel
+      - if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-py${{ matrix.python }}
+          path: dist/*.whl
+
+  linux-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@86b9d133d34bc1b40018696f782949dac11bd380 # v1.49.4
+        with:
+          maturin-version: v1.16.0
+          target: x86_64-unknown-linux-gnu
+          manylinux: "2_28"
+          args: --release --locked --out dist --interpreter /opt/python/cp310-cp310/bin/python
+      - name: Test installed wheel on glibc 2.28
+        run: |
+          docker run --rm -i --network none \
+            --mount "type=bind,source=$PWD/dist,target=/wheels,readonly" \
+            quay.io/pypa/manylinux_2_28_x86_64 bash -se <<'SH'
+          /opt/python/cp310-cp310/bin/python -m venv /tmp/wheel-test
+          /tmp/wheel-test/bin/python -m pip install --no-index /wheels/*-manylinux_2_28_x86_64.whl
+          /tmp/wheel-test/bin/python - <<'PY'
+          import asyncio
+          from tapestry import Agent
+
+          async def main():
+              with Agent("mock-model") as agent:
+                  result = await agent.run("wheel smoke test")
+                  assert result.content == "Echo: wheel smoke test"
+
+          asyncio.run(asyncio.wait_for(main(), timeout=10))
+          PY
+          SH
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-manylinux_2_28-x86_64
+          path: dist/*-manylinux_2_28_x86_64.whl
+          if-no-files-found: error

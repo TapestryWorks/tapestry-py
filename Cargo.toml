@@ -1,0 +1,19 @@
+[package]
+name = "tapestry-py"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+async-trait = "0.1"
+pyo3 = { version = "0.27", features = ["abi3-py310", "extension-module"] }
+pyo3-async-runtimes = { version = "0.27", features = ["tokio-runtime"] }
+serde_json = "1"
+tapestry-core = { git = "https://github.com/TapestryWorks/tapestry.git", rev = "de138d89d92a10dc8cfe85cc60d7ddcfc53502d8" }
+tapestry-protocol = { git = "https://github.com/TapestryWorks/tapestry.git", rev = "de138d89d92a10dc8cfe85cc60d7ddcfc53502d8" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }

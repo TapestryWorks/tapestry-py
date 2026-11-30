@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "tapestry-py"
+version = "0.1.0"
+description = "Python SDK for building agents with the Tapestry Rust core"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+]
+
+[project.urls]
+Repository = "https://github.com/TapestryWorks/tapestry-py"
+
+[dependency-groups]
+dev = ["pytest>=8.4,<10"]
+
+[tool.maturin]
+bindings = "pyo3"
+module-name = "tapestry._native"
+python-source = "python"
+locked = true

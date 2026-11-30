@@ -1,0 +1,23 @@
+from collections.abc import Awaitable, Callable
+
+class TapestryError(RuntimeError): ...
+
+class NativeTurn:
+    def next(self) -> Awaitable[str | None]: ...
+
+class NativeSession:
+    def __init__(
+        self,
+        model: str,
+        settings_json: str,
+        tools: list[tuple[str, str, str, Callable[[str], str]]],
+        *,
+        api_key: str | None = None,
+        api_key_env: str | None = None,
+        endpoint: str | None = None,
+    ) -> None: ...
+    @property
+    def thread_id(self) -> str: ...
+    def start_turn(self, content: str, name: str | None) -> NativeTurn: ...
+    def history(self, after: int) -> Awaitable[str]: ...
+    def close(self) -> None: ...
